@@ -1,128 +1,118 @@
-"""Execute com python -m unittest -v teste_modelo."""
-
+from datetime import timedelta
 import unittest
 
-from modelo import Bebida, Combo, Funcionario, Lanche, Lanchonete
-from modelo import Pedido, PedidoBalcao, PedidoDelivery
+from modelo import Adicional, Bebida, Combo, Funcionario, ItemCardapio
+from modelo import Lanche, Lanchonete, Pedido, PedidoBalcao, PedidoDelivery
 
 
 class TesteModelo(unittest.TestCase):
     def setUp(self):
         self.sistema = Lanchonete()
-        self.lanche = Lanche("L1", "X-Búrguer", "12.00", [("Bacon", "2.50")])
-        self.bebida = Bebida("B1", "Suco", "5.00", "M")
-        self.combo = Combo("C1", "Combo da casa", self.lanche, self.bebida)
-        for item in (self.lanche, self.bebida, self.combo):
-            self.sistema.cardapio.append(item)
+        self.lanche = Lanche(1, "X-Búrguer", 12.00)
+        self.lanche.adicionais = [Adicional("Bacon", 2.50), Adicional("Ovo", 2.00)]
+        self.bebida = Bebida(2, "Suco", 5.00, "M")
 
-    def test_precos_cardapio(self):
-        precos = [preco for _, _, preco in self.sistema.precos_cardapio()]
-        self.assertEqual(precos, [14.50, 6.50, 18.90])
+    def test_adicionais(self):
+        self.assertEqual(self.lanche.preco_final(), 16.50)
 
-    def test_tamanhos_bebida(self):
-        for tamanho, esperado in (("P", 5.0), ("M", 6.5), ("G", 8.0)):
-            with self.subTest(tamanho=tamanho):
-                self.bebida.tamanho = tamanho
-                self.assertEqual(self.bebida.preco_final(), esperado)
+    def test_tamanhos(self):
+        for tamanho, valor in [("P", 5.00), ("M", 6.50), ("G", 8.00)]:
+            bebida = Bebida(2, "Suco", 5.00, tamanho)
+            self.assertEqual(bebida.preco_final(), valor)
         with self.assertRaises(ValueError):
-            self.bebida.tamanho = "GG"
+            Bebida(2, "Suco", 5.00, "GG")
 
-    def test_validacao_preco(self):
-        for preco in (-1, "NaN", "Infinity", "abc"):
-            with self.subTest(preco=preco):
-                with self.assertRaises(ValueError):
-                    self.lanche.preco_base = preco
-        with self.assertRaises(ValueError):
-            self.lanche.adicionar_adicional("Ovo", -1)
-        self.assertEqual(self.lanche.preco_final(), 14.50)
+    def test_combo(self):
+        combo = Combo(3, "Combo", self.lanche, self.bebida)
+        self.assertEqual(combo.preco_final(), 20.70)
 
-    def test_taxas_e_totais(self):
-        balcao = self.sistema.novo_pedido("balcao")
-        delivery = self.sistema.novo_pedido("delivery", "Rua A, 12")
-        self.assertIsInstance(balcao, PedidoBalcao)
-        self.assertIsInstance(delivery, PedidoDelivery)
-        self.assertNotEqual(balcao.numero, delivery.numero)
-        for pedido in (balcao, delivery):
-            for item in (self.lanche, self.bebida, self.combo):
-                pedido.adicionar_item(item)
-            self.assertEqual(pedido.subtotal, 39.90)
-        self.assertEqual(balcao.total, 39.90)
-        self.assertEqual(delivery.total, 44.90)
-        with self.assertRaises(ValueError):
-            self.sistema.novo_pedido("delivery", " ")
+    def test_preco_validado(self):
+        for invalido in [-1, "abc", float("inf"), float("nan")]:
+            with self.assertRaises(ValueError):
+                self.lanche.preco_base = invalido
+        self.assertEqual(self.lanche.preco_base, 12.00)
 
-    def test_status_sequencial(self):
-        pedido = PedidoBalcao(1)
-        self.assertEqual(pedido.status, "Recebido")
-        for proximo in ("Em preparo", "Pronto", "Entregue"):
-            for invalido in (*Pedido.STATUS, "Cancelado"):
-                if invalido != proximo:
-                    with self.assertRaises(ValueError):
-                        pedido.status = invalido
-            pedido.avancar_status()
-            self.assertEqual(pedido.status, proximo)
+    def test_abstratas(self):
+        with self.assertRaises(TypeError):
+            ItemCardapio(1, "Item", 1.00)
+        with self.assertRaises(TypeError):
+            Pedido(1)
+
+    def test_taxas(self):
+        balcao = PedidoBalcao(1)
+        delivery = PedidoDelivery(2, "Rua A, 10")
+        for pedido in [balcao, delivery]:
+            pedido.itens = [self.lanche, self.bebida]
+            self.sistema.cadastrar_pedido(pedido)
+        self.assertEqual(balcao.total, 23.00)
+        self.assertEqual(delivery.total, 28.00)
         with self.assertRaises(ValueError):
-            pedido.avancar_status()
-        with self.assertRaises(ValueError):
-            pedido.status = "Pronto"
+            PedidoDelivery(3, " ")
 
     def test_fechamento(self):
-        pedido = self.sistema.novo_pedido("balcao")
+        pedido = PedidoBalcao(1)
         with self.assertRaises(ValueError):
-            self.sistema.fechar_pedido(pedido, "23/11/2026")
-        pedido.adicionar_item(self.combo)
-        self.sistema.fechar_pedido(pedido, "23/11/2026")
+            self.sistema.cadastrar_pedido(pedido)
+        pedido.itens = [self.lanche]
+        self.sistema.cadastrar_pedido(pedido)
+        self.assertTrue(pedido.fechado)
+        self.assertEqual(pedido.status, "Recebido")
+        self.assertIsNotNone(pedido.data_hora)
         with self.assertRaises(ValueError):
-            self.sistema.fechar_pedido(pedido, "23/11/2026")
-        with self.assertRaises(ValueError):
-            pedido.adicionar_item(self.lanche)
+            self.sistema.cadastrar_pedido(pedido)
         self.assertEqual(self.sistema.pedidos, [pedido])
-        self.bebida.tamanho = "G"
-        self.assertEqual(pedido.total, 18.90)
 
-    def test_login_e_bloqueio_por_usuario(self):
-        atendente = Funcionario("Ana", "ana", "1234", "atendente")
-        cozinha = Funcionario("Leo", "leo", "5678", "cozinha")
-        for funcionario in (atendente, cozinha):
-            self.sistema.funcionarios.append(funcionario)
+    def test_status(self):
+        pedido = PedidoBalcao(1)
+        pedido.itens = [self.lanche]
         with self.assertRaises(ValueError):
-            self.sistema.login("ana", "errada")
-        self.assertIs(self.sistema.login("ana", "1234"), atendente)
+            pedido.avancar_status()
+        pedido.fechar()
+        with self.assertRaises(ValueError):
+            pedido.status = "Pronto"
+        pedido.avancar_status()
+        with self.assertRaises(ValueError):
+            pedido.status = "Recebido"
+        self.assertEqual(pedido.status, "Em preparo")
+        pedido.avancar_status()
+        self.assertEqual(pedido.status, "Pronto")
+        pedido.avancar_status()
+        self.assertEqual(pedido.status, "Entregue")
+        with self.assertRaises(ValueError):
+            pedido.avancar_status()
+
+    def test_login_e_bloqueio(self):
+        atendente = Funcionario("atendente", "1234", "atendente")
+        cozinha = Funcionario("cozinha", "1234", "cozinha")
+        self.sistema.funcionarios = [atendente, cozinha]
+        self.assertFalse(self.sistema.login("atendente", "errada"))
+        self.assertTrue(self.sistema.login("atendente", "1234"))
+        self.assertEqual(atendente.tentativas, 0)
         for _ in range(2):
-            with self.assertRaises(ValueError):
-                self.sistema.login("ana", "errada")
-        with self.assertRaises(PermissionError):
-            self.sistema.login("ana", "errada")
-        with self.assertRaises(PermissionError):
-            self.sistema.login("ana", "1234")
-        self.assertIs(self.sistema.login("leo", "5678"), cozinha)
+            self.assertFalse(self.sistema.login("atendente", "errada"))
+        with self.assertRaises(ValueError):
+            self.sistema.login("atendente", "errada")
+        with self.assertRaises(ValueError):
+            self.sistema.login("atendente", "1234")
+        self.assertTrue(self.sistema.login("cozinha", "1234"))
+        self.assertIs(self.sistema.funcionario_atual, cozinha)
 
-    def test_relatorio_do_dia(self):
-        dia = "23/11/2026"
-        balcao = self.sistema.novo_pedido("balcao")
-        balcao.adicionar_item(self.lanche)
-        balcao.adicionar_item(self.lanche)
-        self.sistema.fechar_pedido(balcao, dia)
-
-        delivery = self.sistema.novo_pedido("delivery", "Rua A, 12")
-        delivery.adicionar_item(self.combo)
-        self.sistema.fechar_pedido(delivery, dia)
-
-        outro_dia = self.sistema.novo_pedido("balcao")
-        outro_dia.adicionar_item(self.bebida)
-        self.sistema.fechar_pedido(outro_dia, "22/11/2026")
-
-        self.assertEqual(self.sistema.relatorio_do_dia(dia), {
-            "quantidade_pedidos": 2,
-            "total_vendido": 52.90,
-            "item_mais_vendido": {"codigo": "L1", "nome": "X-Búrguer", "unidades": 2},
-        })
-        self.assertEqual(self.sistema.relatorio_do_dia("24/11/2026"), {
-            "quantidade_pedidos": 0,
-            "total_vendido": 0.00,
-            "item_mais_vendido": None,
+    def test_relatorio(self):
+        self.assertEqual(self.sistema.relatorio_dia()["mais_vendido"], "Nenhum")
+        balcao = PedidoBalcao(1)
+        balcao.itens = [self.lanche, self.lanche]
+        delivery = PedidoDelivery(2, "Rua A")
+        delivery.itens = [self.bebida]
+        ontem = PedidoBalcao(3)
+        ontem.itens = [self.bebida]
+        for pedido in [balcao, delivery, ontem]:
+            self.sistema.cadastrar_pedido(pedido)
+        ontem.data_hora -= timedelta(days=1)
+        self.assertEqual(self.sistema.relatorio_dia(), {
+            "quantidade": 2, "total": 44.50, "mais_vendido": "X-Búrguer (2 un.)",
         })
 
 
 if __name__ == "__main__":
-    unittest.main()
+    unittest.main(verbosity=2)
+
