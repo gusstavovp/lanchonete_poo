@@ -93,7 +93,7 @@ class TesteModelo(unittest.TestCase):
         cozinha = Funcionario("cozinha", "1234", "cozinha")
         self.sistema.funcionarios = [atendente, cozinha]
         self.assertFalse(self.sistema.login("atendente", "errada"))
-        self.assertTrue(self.sistema.login("atendente", "1234"))
+        self.assertTrue(self.sistema.login(" ATENDENTE ", "1234"))
         self.assertEqual(atendente.tentativas, 0)
         self.assertFalse(atendente.bloqueado)
         for _ in range(2):
@@ -103,7 +103,7 @@ class TesteModelo(unittest.TestCase):
         self.assertTrue(atendente.bloqueado)
         self.assertEqual(atendente.tentativas, 3)
         with self.assertRaises(ValueError):
-            self.sistema.login("atendente", "1234")
+            self.sistema.login(" ATENDENTE ", "1234")
         self.assertTrue(self.sistema.login("cozinha", "1234"))
         self.assertIs(self.sistema.funcionario_atual, cozinha)
 

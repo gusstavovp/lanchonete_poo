@@ -141,6 +141,8 @@ class PedidoDelivery(Pedido):
 
 
 class Funcionario:
+    MAX_TENTATIVAS = 3
+
     def __init__(self, usuario, senha, perfil):
         self.usuario = usuario
         self.__senha = senha
@@ -155,7 +157,7 @@ class Funcionario:
             self.tentativas = 0
             return True
         self.tentativas += 1
-        self.bloqueado = self.tentativas >= 3
+        self.bloqueado = self.tentativas >= self.MAX_TENTATIVAS
         return False
 
 
@@ -166,16 +168,23 @@ class Lanchonete:
         self.pedidos = []
         self.funcionario_atual = None
 
+    def buscar_funcionario(self, usuario):
+        usuario = usuario.strip().casefold()
+        for funcionario in self.funcionarios:
+            if funcionario.usuario.casefold() == usuario:
+                return funcionario
+        return None
+
     def login(self, usuario, senha):
         self.funcionario_atual = None
-        for funcionario in self.funcionarios:
-            if funcionario.usuario == usuario:
-                if funcionario.autenticar(senha):
-                    self.funcionario_atual = funcionario
-                    return True
-                if funcionario.bloqueado:
-                    raise ValueError("Usuário bloqueado após 3 senhas erradas.")
-                return False
+        funcionario = self.buscar_funcionario(usuario)
+        if funcionario is None:
+            return False
+        if funcionario.autenticar(senha):
+            self.funcionario_atual = funcionario
+            return True
+        if funcionario.bloqueado:
+            raise ValueError("Usuário bloqueado após 3 senhas erradas.")
         return False
 
     def cadastrar_pedido(self, pedido):

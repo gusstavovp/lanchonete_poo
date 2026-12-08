@@ -1,13 +1,60 @@
 import tkinter as tk
 from datetime import date
-from tkinter import messagebox
+from tkinter import font, messagebox
 
 from modelo import Adicional, Bebida, Combo, Lanche, PedidoBalcao, PedidoDelivery
 
 
+FUNDO = "#ECE9D8"
+AZUL = "#2458A6"
+AZUL_ESCURO = "#173D79"
+TEXTO = "#182B44"
+ERRO = "#9D2020"
+
+
+def aplicar_tema(janela):
+    fonte = "Tahoma" if "Tahoma" in font.families(janela) else "TkDefaultFont"
+    if fonte == "Tahoma":
+        font.nametofont("TkDefaultFont", root=janela).configure(family=fonte, size=9)
+        font.nametofont("TkTextFont", root=janela).configure(family=fonte, size=9)
+
+    janela.configure(background=FUNDO)
+    estilos = {
+        "*background": FUNDO,
+        "*foreground": TEXTO,
+        "*activeBackground": "#DCE9F8",
+        "*activeForeground": AZUL_ESCURO,
+        "*disabledForeground": "#626A75",
+        "*selectBackground": AZUL,
+        "*selectForeground": "white",
+        "*highlightColor": "#E4A243",
+        "*highlightBackground": FUNDO,
+        "*Button.relief": "raised",
+        "*Button.borderWidth": 2,
+        "*Button.padX": 8,
+        "*Button.padY": 2,
+        "*Menubutton.relief": "raised",
+        "*Menubutton.borderWidth": 2,
+        "*Entry.background": "#FFFFFF",
+        "*Entry.disabledBackground": "#DEDCCF",
+        "*Entry.relief": "sunken",
+        "*Entry.borderWidth": 2,
+        "*Listbox.background": "#FFFFFF",
+        "*Listbox.relief": "sunken",
+        "*Listbox.borderWidth": 2,
+        "*Checkbutton.selectColor": "#FFFFFF",
+    }
+    for opcao, valor in estilos.items():
+        janela.option_add(opcao, valor)
+
+
 def titulo(tela, texto, legenda):
-    tk.Label(tela, text=texto, font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
-    tk.Label(tela, text=legenda).pack(anchor="w", pady=(0, 10))
+    barra = tk.Frame(tela, background=AZUL, borderwidth=2, relief="raised")
+    barra.pack(fill="x")
+    tk.Label(barra, text=texto, background=AZUL, foreground="white",
+             font=("Tahoma", 13, "bold")).pack(anchor="w", padx=9, pady=4)
+    tk.Label(tela, text=legenda, background="#D9E7FA", foreground=AZUL_ESCURO,
+             anchor="w", padx=10, pady=4).pack(fill="x", pady=(0, 9))
 
 
 def reais(valor):
@@ -18,8 +65,9 @@ class App(tk.Tk):
     def __init__(self, sistema):
         super().__init__()
         self.title("Lanchonete")
-        self.geometry("620x650")
-        self.minsize(550, 630)
+        self.geometry("640x690")
+        self.minsize(560, 650)
+        aplicar_tema(self)
         self.sistema = sistema
         self.tela_atual = None
         self.mostrar(TelaLogin)
@@ -49,25 +97,60 @@ class TelaLogin(tk.Frame):
         super().__init__(app)
         self.app = app
         titulo(self, "Login", "Entre com seu usuário e senha.")
-        tk.Label(self, text="Usuário").pack(anchor="w")
-        self.usuario = tk.Entry(self)
-        self.usuario.pack(fill="x", pady=(0, 8))
-        self.usuario.focus_set()
-        tk.Label(self, text="Senha").pack(anchor="w")
-        self.senha = tk.Entry(self, show="*")
-        self.senha.pack(fill="x")
+        painel = tk.LabelFrame(self, text="Identificação", padx=12, pady=10)
+        painel.pack(anchor="nw", fill="x", padx=8, pady=8)
+        painel.columnconfigure(1, weight=1)
+        self.nome_usuario = tk.StringVar()
+        tk.Label(painel, text="Usuário").grid(row=0, column=0, sticky="w", padx=(0, 10))
+        self.usuario = tk.Entry(painel, textvariable=self.nome_usuario)
+        self.usuario.grid(row=0, column=1, sticky="ew", pady=(0, 8))
+        tk.Label(painel, text="Senha").grid(row=1, column=0, sticky="w")
+        self.senha = tk.Entry(painel, show="*")
+        self.senha.grid(row=1, column=1, sticky="ew")
+        self.botao_entrar = tk.Button(painel, text="Entrar", command=self.entrar, default="active")
+        self.botao_entrar.grid(row=2, column=1, sticky="w", pady=(10, 0))
+        self.aviso = tk.Label(self, anchor="w", relief="sunken", borderwidth=1, padx=8, pady=4)
+        self.aviso.pack(fill="x", padx=8)
+        self.nome_usuario.trace_add("write", self.atualizar_acesso)
         self.senha.bind("<Return>", self.entrar)
-        tk.Button(self, text="Entrar", command=self.entrar).pack(anchor="w", pady=8)
-        tk.Label(self, text="A conta é bloqueada após três senhas erradas seguidas.").pack(anchor="w")
+        self.usuario.bind("<Return>", lambda evento: self.senha.focus_set())
+        self.atualizar_acesso()
+        self.usuario.focus_set()
+
+    def atualizar_acesso(self, *_):
+        funcionario = self.app.sistema.buscar_funcionario(self.nome_usuario.get())
+        estado = "normal"
+        cor = TEXTO
+        mensagem = "A conta é bloqueada após três senhas erradas seguidas."
+        if funcionario is not None and funcionario.bloqueado:
+            estado = "disabled"
+            cor = ERRO
+            mensagem = "Conta bloqueada após 3 senhas erradas. Use outra conta."
+        elif funcionario is not None and funcionario.tentativas:
+            restantes = funcionario.MAX_TENTATIVAS - funcionario.tentativas
+            cor = ERRO
+            mensagem = f"Tentativas restantes: {restantes}."
+        if estado == "disabled":
+            self.senha.configure(state="normal")
+            self.senha.delete(0, "end")
+        self.senha.configure(state=estado)
+        self.botao_entrar.configure(state=estado)
+        self.aviso.configure(text=mensagem, foreground=cor)
 
     def entrar(self, evento=None):
         sistema = self.app.sistema
         try:
-            if not sistema.login(self.usuario.get().strip(), self.senha.get()):
-                raise ValueError("Usuário ou senha incorretos.")
+            entrou = sistema.login(self.usuario.get(), self.senha.get())
         except ValueError as erro:
+            self.atualizar_acesso()
+            self.usuario.focus_set()
             messagebox.showerror("Login", str(erro), parent=self)
+            return
+        if not entrou:
             self.senha.delete(0, "end")
+            self.atualizar_acesso()
+            self.senha.focus_set()
+            messagebox.showerror("Login", "Usuário ou senha incorretos.", parent=self)
             return
         if sistema.funcionario_atual.perfil == "atendente":
             self.app.mostrar(TelaNovoPedido)
@@ -252,7 +335,7 @@ class TelaFechamento(tk.Frame):
         tk.Label(self, text="Subtotal dos itens  " + reais(pedido.calcular_subtotal())).pack(anchor="w")
         tk.Label(self, text="Taxa de entrega  " + reais(pedido.taxa())).pack(anchor="w")
         tk.Label(self, text="Total  " + reais(pedido.calcular_total()),
-                 font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
+                 font=("Tahoma", 11, "bold"), foreground=AZUL_ESCURO).pack(anchor="w")
 
         botoes = tk.Frame(self)
         botoes.pack(fill="x", pady=8)
