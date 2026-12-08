@@ -49,12 +49,13 @@ def aplicar_tema(janela):
 
 
 def titulo(tela, texto, legenda):
-    barra = tk.Frame(tela, background=AZUL, borderwidth=2, relief="raised")
-    barra.pack(fill="x")
-    tk.Label(barra, text=texto, background=AZUL, foreground="white",
-             font=("Tahoma", 13, "bold")).pack(anchor="w", padx=9, pady=4)
-    tk.Label(tela, text=legenda, background="#D9E7FA", foreground=AZUL_ESCURO,
-             anchor="w", padx=10, pady=4).pack(fill="x", pady=(0, 9))
+    cabecalho = tk.Frame(tela)
+    cabecalho.pack(fill="x", pady=(2, 10))
+    tk.Label(cabecalho, text=texto, foreground=AZUL_ESCURO,
+             font=("Tahoma", 14, "bold")).pack(anchor="w")
+    tk.Label(cabecalho, text=legenda, foreground="#405475").pack(anchor="w")
+    tk.Frame(cabecalho, height=2, borderwidth=1,
+             relief="sunken").pack(fill="x", pady=(6, 0))
 
 
 def reais(valor):
