@@ -89,13 +89,18 @@ class Pedido(ABC):
             raise ValueError("O status deve avançar uma etapa por vez.")
         self.__status = valor
 
+    def proximo_status(self):
+        if not self.fechado or self.status == self.STATUS[-1]:
+            return None
+        return self.STATUS[self.STATUS.index(self.status) + 1]
+
     def avancar_status(self):
         if not self.fechado:
             raise ValueError("Feche o pedido antes de avançar.")
-        indice = self.STATUS.index(self.status) + 1
-        if indice == len(self.STATUS):
+        proximo = self.proximo_status()
+        if proximo is None:
             raise ValueError("O pedido já foi entregue.")
-        self.status = self.STATUS[indice]
+        self.status = proximo
 
     def calcular_subtotal(self):
         soma = 0.0

@@ -73,18 +73,17 @@ class App(tk.Tk):
         self.tela_atual = None
         self.mostrar(TelaLogin)
 
-    def mostrar(self, classe, *dados):
+    def mostrar(self, classe=None, *dados):
+        funcionario = self.sistema.funcionario_atual
+        permitidas = (TelaLogin,)
+        if funcionario and funcionario.perfil == "atendente":
+            permitidas = (TelaNovoPedido, TelaFechamento, TelaRelatorio, TelaLogin)
+        elif funcionario and funcionario.perfil == "cozinha":
+            permitidas = (TelaCozinha, TelaLogin)
+        if classe not in permitidas:
+            classe, dados = permitidas[0], ()
         if self.tela_atual is not None:
             self.tela_atual.destroy()
-        funcionario = self.sistema.funcionario_atual
-        if classe is not TelaLogin:
-            telas_atendente = (TelaNovoPedido, TelaFechamento, TelaRelatorio)
-            if funcionario is None:
-                classe, dados = TelaLogin, ()
-            elif funcionario.perfil == "cozinha" and classe is not TelaCozinha:
-                classe, dados = TelaCozinha, ()
-            elif funcionario.perfil == "atendente" and classe not in telas_atendente:
-                classe, dados = TelaNovoPedido, ()
         self.tela_atual = classe(self, *dados)
         self.tela_atual.pack(fill="both", expand=True, padx=16, pady=12)
 
@@ -153,10 +152,7 @@ class TelaLogin(tk.Frame):
             self.senha.focus_set()
             messagebox.showerror("Login", "Usuário ou senha incorretos.", parent=self)
             return
-        if sistema.funcionario_atual.perfil == "atendente":
-            self.app.mostrar(TelaNovoPedido)
-        else:
-            self.app.mostrar(TelaCozinha)
+        self.app.mostrar()
 
 
 class TelaNovoPedido(tk.Frame):
@@ -198,14 +194,13 @@ class TelaNovoPedido(tk.Frame):
 
         self.opcoes = tk.Frame(self)
         self.opcoes.pack(fill="x")
-        opcoes = self.opcoes
         self.bacon = tk.BooleanVar(value=False)
         self.ovo = tk.BooleanVar(value=False)
-        tk.Checkbutton(opcoes, text="Bacon + R$ 2,50", variable=self.bacon).pack(side="left")
-        tk.Checkbutton(opcoes, text="Ovo + R$ 2,00", variable=self.ovo).pack(side="left")
-        tk.Label(opcoes, text="Tamanho (bebida ou combo)").pack(side="left", padx=(8, 0))
+        tk.Checkbutton(self.opcoes, text="Bacon + R$ 2,50", variable=self.bacon).pack(side="left")
+        tk.Checkbutton(self.opcoes, text="Ovo + R$ 2,00", variable=self.ovo).pack(side="left")
+        tk.Label(self.opcoes, text="Tamanho (bebida ou combo)").pack(side="left", padx=(8, 0))
         self.tamanho = tk.StringVar(value="P")
-        tk.OptionMenu(opcoes, self.tamanho, "P", "M", "G").pack(side="left")
+        tk.OptionMenu(self.opcoes, self.tamanho, "P", "M", "G").pack(side="left")
         self.botao_adicionar = tk.Button(self, text="Adicionar item", command=self.adicionar)
         self.botao_adicionar.pack(anchor="w")
 
@@ -397,11 +392,9 @@ class TelaCozinha(tk.Frame):
         selecao = self.lista.curselection()
         if selecao:
             pedido = self.app.sistema.pedidos[selecao[0]]
-            indice = pedido.STATUS.index(pedido.status) + 1
-            if indice < len(pedido.STATUS):
-                self.proximo.configure(text="Próximo status: " + pedido.STATUS[indice])
-            else:
-                self.proximo.configure(text="Pedido entregue.")
+            proximo = pedido.proximo_status()
+            mensagem = f"Próximo status: {proximo}" if proximo else "Pedido entregue."
+            self.proximo.configure(text=mensagem)
             for item in pedido.itens:
                 self.itens.insert("end", descricao(item))
 

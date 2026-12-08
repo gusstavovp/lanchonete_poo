@@ -4,12 +4,13 @@ from modelo import Bebida, Funcionario, Lanche, Lanchonete
 
 def criar_lanchonete():
     lanchonete = Lanchonete()
-    hamburguer = Lanche(1, "X-Búrguer", 12.00)
-    misto = Lanche(2, "Misto quente", 8.00)
-    suco = Bebida(3, "Suco", 5.00)
-    refrigerante = Bebida(4, "Refrigerante", 6.00)
-    agua = Bebida(5, "Água mineral", 3.00)
-    lanchonete.cardapio = [hamburguer, misto, suco, refrigerante, agua]
+    lanchonete.cardapio = [
+        Lanche(1, "X-Búrguer", 12.00),
+        Lanche(2, "Misto quente", 8.00),
+        Bebida(3, "Suco", 5.00),
+        Bebida(4, "Refrigerante", 6.00),
+        Bebida(5, "Água mineral", 3.00),
+    ]
     lanchonete.funcionarios = [
         Funcionario("atendente1", "1234", "atendente"),
         Funcionario("atendente2", "1234", "atendente"),

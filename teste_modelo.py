@@ -74,7 +74,9 @@ class TesteModelo(unittest.TestCase):
         pedido.itens = [self.lanche]
         with self.assertRaises(ValueError):
             pedido.avancar_status()
+        self.assertIsNone(pedido.proximo_status())
         pedido.fechar()
+        self.assertEqual(pedido.proximo_status(), "Em preparo")
         with self.assertRaises(ValueError):
             pedido.status = "Pronto"
         pedido.avancar_status()
@@ -85,6 +87,7 @@ class TesteModelo(unittest.TestCase):
         self.assertEqual(pedido.status, "Pronto")
         pedido.avancar_status()
         self.assertEqual(pedido.status, "Entregue")
+        self.assertIsNone(pedido.proximo_status())
         with self.assertRaises(ValueError):
             pedido.avancar_status()
 
