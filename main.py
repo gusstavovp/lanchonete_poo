@@ -21,4 +21,3 @@ def criar_lanchonete():
 
 if __name__ == "__main__":
     App(criar_lanchonete()).mainloop()
-

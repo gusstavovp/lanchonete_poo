@@ -43,6 +43,9 @@ class TesteModelo(unittest.TestCase):
         delivery = PedidoDelivery(2, "Rua A, 10")
         for pedido in [balcao, delivery]:
             pedido.itens = [self.lanche, self.bebida]
+            self.assertEqual(pedido.calcular_subtotal(), 23.00)
+            self.assertEqual(pedido.calcular_total(), 23.00 + pedido.taxa())
+            self.assertFalse(pedido.fechado)
             self.sistema.cadastrar_pedido(pedido)
         self.assertEqual(balcao.total, 23.00)
         self.assertEqual(delivery.total, 28.00)
@@ -88,17 +91,23 @@ class TesteModelo(unittest.TestCase):
         self.assertFalse(self.sistema.login("atendente", "errada"))
         self.assertTrue(self.sistema.login("atendente", "1234"))
         self.assertEqual(atendente.tentativas, 0)
+        self.assertFalse(atendente.bloqueado)
         for _ in range(2):
             self.assertFalse(self.sistema.login("atendente", "errada"))
         with self.assertRaises(ValueError):
             self.sistema.login("atendente", "errada")
+        self.assertTrue(atendente.bloqueado)
+        self.assertEqual(atendente.tentativas, 3)
         with self.assertRaises(ValueError):
             self.sistema.login("atendente", "1234")
         self.assertTrue(self.sistema.login("cozinha", "1234"))
         self.assertIs(self.sistema.funcionario_atual, cozinha)
 
     def test_relatorio(self):
-        self.assertEqual(self.sistema.relatorio_dia()["mais_vendido"], "Nenhum")
+        self.assertEqual(self.sistema.relatorio_dia(), {
+            "pedidos_fechados": 0, "total_vendido": 0.0,
+            "item_mais_vendido": None, "qtd_item_mais_vendido": 0,
+        })
         balcao = PedidoBalcao(1)
         balcao.itens = [self.lanche, self.lanche]
         delivery = PedidoDelivery(2, "Rua A")
@@ -109,10 +118,10 @@ class TesteModelo(unittest.TestCase):
             self.sistema.cadastrar_pedido(pedido)
         ontem.data_hora -= timedelta(days=1)
         self.assertEqual(self.sistema.relatorio_dia(), {
-            "quantidade": 2, "total": 44.50, "mais_vendido": "X-Búrguer (2 un.)",
+            "pedidos_fechados": 2, "total_vendido": 44.50,
+            "item_mais_vendido": "X-Búrguer", "qtd_item_mais_vendido": 2,
         })
 
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
-

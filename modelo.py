@@ -96,18 +96,21 @@ class Pedido(ABC):
             raise ValueError("O pedido já foi entregue.")
         self.status = self.STATUS[indice]
 
-    def subtotal(self):
+    def calcular_subtotal(self):
         soma = 0.0
         for item in self.itens:
             soma += item.preco_final()
         return round(soma, 2)
+
+    def calcular_total(self):
+        return round(self.calcular_subtotal() + self.taxa(), 2)
 
     def fechar(self):
         if self.fechado:
             raise ValueError("O pedido já foi fechado.")
         if not self.itens:
             raise ValueError("Adicione pelo menos um item.")
-        self.total = round(self.subtotal() + self.taxa(), 2)
+        self.total = self.calcular_total()
         self.data_hora = datetime.now()
         self.__status = "Recebido"
         self.fechado = True
@@ -142,14 +145,16 @@ class Funcionario:
         self.__senha = senha
         self.perfil = perfil
         self.tentativas = 0
+        self.bloqueado = False
 
     def autenticar(self, senha):
-        if self.tentativas >= 3:
+        if self.bloqueado:
             return False
         if senha == self.__senha:
             self.tentativas = 0
             return True
         self.tentativas += 1
+        self.bloqueado = self.tentativas >= 3
         return False
 
 
@@ -167,7 +172,7 @@ class Lanchonete:
                 if funcionario.autenticar(senha):
                     self.funcionario_atual = funcionario
                     return True
-                if funcionario.tentativas >= 3:
+                if funcionario.bloqueado:
                     raise ValueError("Usuário bloqueado após 3 senhas erradas.")
                 return False
         return False
@@ -184,7 +189,7 @@ class Lanchonete:
         nomes = {}
 
         for pedido in self.pedidos:
-            if pedido.data_hora.date() != hoje:
+            if not pedido.fechado or pedido.data_hora.date() != hoje:
                 continue
             quantidade += 1
             total += pedido.total
@@ -192,11 +197,10 @@ class Lanchonete:
                 contagem[item.codigo] = contagem.get(item.codigo, 0) + 1
                 nomes[item.codigo] = item.nome
 
-        mais_vendido = "Nenhum"
-        if contagem:
-            codigo = max(contagem, key=contagem.get)
-            mais_vendido = f"{nomes[codigo]} ({contagem[codigo]} un.)"
-
-        return {"quantidade": quantidade, "total": round(total, 2),
-                "mais_vendido": mais_vendido}
-
+        codigo = max(contagem, key=contagem.get, default=None)
+        return {
+            "pedidos_fechados": quantidade,
+            "total_vendido": round(total, 2),
+            "item_mais_vendido": nomes.get(codigo),
+            "qtd_item_mais_vendido": contagem.get(codigo, 0),
+        }

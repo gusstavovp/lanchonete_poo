@@ -1,7 +1,13 @@
 import tkinter as tk
+from datetime import date
 from tkinter import messagebox
 
 from modelo import Adicional, Bebida, Combo, Lanche, PedidoBalcao, PedidoDelivery
+
+
+def titulo(tela, texto, legenda):
+    tk.Label(tela, text=texto, font=("TkDefaultFont", 16, "bold")).pack(anchor="w")
+    tk.Label(tela, text=legenda).pack(anchor="w", pady=(0, 10))
 
 
 def reais(valor):
@@ -12,16 +18,26 @@ class App(tk.Tk):
     def __init__(self, sistema):
         super().__init__()
         self.title("Lanchonete")
-        self.geometry("590x540")
+        self.geometry("590x590")
+        self.minsize(520, 550)
         self.sistema = sistema
-        self.tela = None
+        self.tela_atual = None
         self.mostrar(TelaLogin)
 
     def mostrar(self, classe, *dados):
-        if self.tela is not None:
-            self.tela.destroy()
-        self.tela = classe(self, *dados)
-        self.tela.pack(fill="both", expand=True, padx=16, pady=12)
+        if self.tela_atual is not None:
+            self.tela_atual.destroy()
+        funcionario = self.sistema.funcionario_atual
+        if classe is not TelaLogin:
+            telas_atendente = (TelaNovoPedido, TelaFechamento, TelaRelatorio)
+            if funcionario is None:
+                classe, dados = TelaLogin, ()
+            elif funcionario.perfil == "cozinha" and classe is not TelaCozinha:
+                classe, dados = TelaCozinha, ()
+            elif funcionario.perfil == "atendente" and classe not in telas_atendente:
+                classe, dados = TelaNovoPedido, ()
+        self.tela_atual = classe(self, *dados)
+        self.tela_atual.pack(fill="both", expand=True, padx=16, pady=12)
 
     def sair(self):
         self.sistema.funcionario_atual = None
@@ -32,16 +48,17 @@ class TelaLogin(tk.Frame):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        tk.Label(self, text="Login").pack()
-        tk.Label(self, text="Usuário").pack()
+        titulo(self, "Login", "Entre com seu usuário e senha.")
+        tk.Label(self, text="Usuário").pack(anchor="w")
         self.usuario = tk.Entry(self)
-        self.usuario.pack()
+        self.usuario.pack(fill="x", pady=(0, 8))
         self.usuario.focus_set()
-        tk.Label(self, text="Senha").pack()
+        tk.Label(self, text="Senha").pack(anchor="w")
         self.senha = tk.Entry(self, show="*")
-        self.senha.pack()
+        self.senha.pack(fill="x")
         self.senha.bind("<Return>", self.entrar)
-        tk.Button(self, text="Entrar", command=self.entrar).pack(pady=8)
+        tk.Button(self, text="Entrar", command=self.entrar).pack(anchor="w", pady=8)
+        tk.Label(self, text="A conta é bloqueada após três senhas erradas seguidas.").pack(anchor="w")
 
     def entrar(self, evento=None):
         sistema = self.app.sistema
@@ -63,7 +80,17 @@ class TelaNovoPedido(tk.Frame):
         super().__init__(app)
         self.app = app
         self.itens = []
-        tk.Label(self, text="Novo pedido").pack()
+        titulo(self, "Novo pedido", "Atendente")
+        entrega = tk.Frame(self)
+        entrega.pack(fill="x", pady=(0, 8))
+        self.tipo = tk.StringVar(value="Balcão")
+        tk.Label(entrega, text="Tipo de pedido").pack(side="left")
+        tk.OptionMenu(entrega, self.tipo, "Balcão", "Delivery").pack(side="left", padx=(4, 12))
+        tk.Label(entrega, text="Endereço (delivery)").pack(side="left")
+        self.endereco = tk.Entry(entrega, state="disabled")
+        self.endereco.pack(side="left", fill="x", expand=True, padx=(4, 0))
+        self.tipo.trace_add("write", self.atualizar_endereco)
+
         tk.Label(self, text="Cardápio").pack(anchor="w")
         self.cardapio = tk.Listbox(self, height=5, exportselection=False)
         self.cardapio.pack(fill="x")
@@ -76,29 +103,25 @@ class TelaNovoPedido(tk.Frame):
         self.ovo = tk.BooleanVar(value=False)
         tk.Checkbutton(opcoes, text="Bacon + R$ 2,50", variable=self.bacon).pack(side="left")
         tk.Checkbutton(opcoes, text="Ovo + R$ 2,00", variable=self.ovo).pack(side="left")
-        tk.Label(opcoes, text="Bebida").pack(side="left")
+        tk.Label(opcoes, text="Tamanho (bebida ou combo)").pack(side="left", padx=(8, 0))
         self.tamanho = tk.StringVar(value="P")
         tk.OptionMenu(opcoes, self.tamanho, "P", "M", "G").pack(side="left")
         tk.Button(self, text="Adicionar item", command=self.adicionar).pack(anchor="w")
 
         tk.Label(self, text="Itens do pedido").pack(anchor="w")
         self.lista = tk.Listbox(self, height=5, exportselection=False)
-        self.lista.pack(fill="x")
+        self.lista.pack(fill="both", expand=True)
         tk.Button(self, text="Remover item", command=self.remover).pack(anchor="w")
 
-        entrega = tk.Frame(self)
-        entrega.pack(fill="x", pady=6)
-        self.tipo = tk.StringVar(value="Balcão")
-        tk.OptionMenu(entrega, self.tipo, "Balcão", "Delivery").pack(side="left")
-        tk.Label(entrega, text="Endereço (delivery)").pack(side="left")
-        self.endereco = tk.Entry(entrega)
-        self.endereco.pack(side="left", fill="x", expand=True)
-
         botoes = tk.Frame(self)
-        botoes.pack(fill="x")
+        botoes.pack(fill="x", pady=(8, 0))
         tk.Button(botoes, text="Revisar pedido", command=self.revisar).pack(side="left")
         tk.Button(botoes, text="Relatório do dia", command=self.abrir_relatorio).pack(side="left", padx=5)
         tk.Button(botoes, text="Sair", command=app.sair).pack(side="right")
+
+    def atualizar_endereco(self, *_):
+        estado = "normal" if self.tipo.get() == "Delivery" else "disabled"
+        self.endereco.configure(state=estado)
 
     def adicionar(self):
         selecao = self.cardapio.curselection()
@@ -182,21 +205,24 @@ class TelaFechamento(tk.Frame):
         super().__init__(app)
         self.app = app
         self.pedido = pedido
-        tk.Label(self, text=f"Fechamento do pedido Nº {pedido.numero}").pack()
+        legenda = f"Pedido Nº {pedido.numero} | Balcão"
         if isinstance(pedido, PedidoDelivery):
-            tk.Label(self, text="Entrega em " + pedido.endereco).pack()
+            legenda = f"Pedido Nº {pedido.numero} | Delivery | {pedido.endereco}"
+        titulo(self, "Fechamento do pedido", legenda)
         lista = tk.Listbox(self, height=7)
         lista.pack(fill="x", pady=6)
         for item in pedido.itens:
             lista.insert("end", descricao(item))
 
-        tk.Label(self, text="Subtotal dos itens  " + reais(pedido.subtotal())).pack()
-        tk.Label(self, text="Taxa de entrega  " + reais(pedido.taxa())).pack()
-        total = pedido.subtotal() + pedido.taxa()
-        tk.Label(self, text="Total  " + reais(total)).pack()
+        tk.Label(self, text="Subtotal dos itens  " + reais(pedido.calcular_subtotal())).pack(anchor="w")
+        tk.Label(self, text="Taxa de entrega  " + reais(pedido.taxa())).pack(anchor="w")
+        tk.Label(self, text="Total  " + reais(pedido.calcular_total()),
+                 font=("TkDefaultFont", 12, "bold")).pack(anchor="w")
 
-        tk.Button(self, text="Confirmar pedido", command=self.confirmar).pack(pady=8)
-        tk.Button(self, text="Voltar", command=self.voltar).pack()
+        botoes = tk.Frame(self)
+        botoes.pack(fill="x", pady=8)
+        tk.Button(botoes, text="Confirmar pedido", command=self.confirmar).pack(side="left")
+        tk.Button(botoes, text="Voltar", command=self.voltar).pack(side="left", padx=5)
 
     def confirmar(self):
         try:
@@ -209,7 +235,7 @@ class TelaFechamento(tk.Frame):
 
     def voltar(self):
         self.app.mostrar(TelaNovoPedido)
-        nova_tela = self.app.tela
+        nova_tela = self.app.tela_atual
         nova_tela.itens = self.pedido.itens
         for item in nova_tela.itens:
             nova_tela.lista.insert("end", descricao(item))
@@ -222,15 +248,20 @@ class TelaCozinha(tk.Frame):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        tk.Label(self, text="Painel da cozinha").pack()
+        titulo(self, "Painel da cozinha", "Cozinha")
+        tk.Label(self, text="Pedidos").pack(anchor="w")
         self.lista = tk.Listbox(self, height=8, exportselection=False)
         self.lista.pack(fill="x")
         self.lista.bind("<<ListboxSelect>>", self.mostrar_itens)
         tk.Label(self, text="Itens do pedido selecionado").pack(anchor="w")
         self.itens = tk.Listbox(self, height=7)
         self.itens.pack(fill="x")
-        tk.Button(self, text="Avançar status", command=self.avancar).pack(pady=8)
-        tk.Button(self, text="Sair", command=app.sair).pack()
+        self.proximo = tk.Label(self, text="Selecione um pedido.")
+        self.proximo.pack(anchor="w", pady=(6, 0))
+        botoes = tk.Frame(self)
+        botoes.pack(fill="x", pady=8)
+        tk.Button(botoes, text="Avançar status", command=self.avancar).pack(side="left")
+        tk.Button(botoes, text="Sair", command=app.sair).pack(side="left", padx=5)
         self.atualizar()
 
     def atualizar(self):
@@ -241,9 +272,15 @@ class TelaCozinha(tk.Frame):
 
     def mostrar_itens(self, evento=None):
         self.itens.delete(0, "end")
+        self.proximo.configure(text="Selecione um pedido.")
         selecao = self.lista.curselection()
         if selecao:
             pedido = self.app.sistema.pedidos[selecao[0]]
+            indice = pedido.STATUS.index(pedido.status) + 1
+            if indice < len(pedido.STATUS):
+                self.proximo.configure(text="Próximo status: " + pedido.STATUS[indice])
+            else:
+                self.proximo.configure(text="Pedido entregue.")
             for item in pedido.itens:
                 self.itens.insert("end", descricao(item))
 
@@ -268,12 +305,15 @@ class TelaRelatorio(tk.Frame):
     def __init__(self, app):
         super().__init__(app)
         relatorio = app.sistema.relatorio_dia()
-        tk.Label(self, text="Relatório do dia").pack()
-        tk.Label(self, text=f"Quantidade de pedidos  {relatorio['quantidade']}").pack()
-        tk.Label(self, text="Total vendido  " + reais(relatorio["total"])).pack()
-        tk.Label(self, text=f"Item mais vendido  {relatorio['mais_vendido']}").pack()
-        tk.Button(self, text="Voltar", command=self.voltar).pack(pady=8)
+        titulo(self, "Relatório do dia", "Atendente · " + date.today().strftime("%d/%m/%Y"))
+        tk.Label(self, text=f"Pedidos fechados: {relatorio['pedidos_fechados']}").pack(anchor="w")
+        tk.Label(self, text="Total vendido: " + reais(relatorio["total_vendido"])).pack(anchor="w")
+        item = relatorio["item_mais_vendido"]
+        destaque = "Nenhum"
+        if item is not None:
+            destaque = f"{item} ({relatorio['qtd_item_mais_vendido']} un.)"
+        tk.Label(self, text="Item mais vendido: " + destaque).pack(anchor="w")
+        tk.Button(self, text="Voltar", command=self.voltar).pack(anchor="w", pady=8)
 
     def voltar(self):
         self.master.mostrar(TelaNovoPedido)
-
