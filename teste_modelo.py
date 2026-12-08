@@ -57,7 +57,11 @@ class TesteModelo(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.sistema.cadastrar_pedido(pedido)
         pedido.itens = [self.lanche]
+        self.sistema.funcionarios.append(Funcionario("ana", "1234", "atendente"))
+        self.assertTrue(self.sistema.login("ana", "1234"))
         self.sistema.cadastrar_pedido(pedido)
+        self.sistema.funcionario_atual = None
+        self.assertEqual(pedido.atendente, "ana")
         self.assertTrue(pedido.fechado)
         self.assertEqual(pedido.status, "Recebido")
         self.assertIsNotNone(pedido.data_hora)

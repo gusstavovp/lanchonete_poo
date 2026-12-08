@@ -74,6 +74,7 @@ class Pedido(ABC):
         self.total = 0.0
         self.data_hora = None
         self.fechado = False
+        self.atendente = None
 
     @property
     def status(self):
@@ -179,6 +180,8 @@ class Lanchonete:
 
     def cadastrar_pedido(self, pedido):
         pedido.fechar()
+        if self.funcionario_atual is not None:
+            pedido.atendente = self.funcionario_atual.usuario
         self.pedidos.append(pedido)
 
     def relatorio_dia(self):

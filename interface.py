@@ -18,8 +18,8 @@ class App(tk.Tk):
     def __init__(self, sistema):
         super().__init__()
         self.title("Lanchonete")
-        self.geometry("590x590")
-        self.minsize(520, 550)
+        self.geometry("620x650")
+        self.minsize(550, 630)
         self.sistema = sistema
         self.tela_atual = None
         self.mostrar(TelaLogin)
@@ -86,8 +86,9 @@ class TelaNovoPedido(tk.Frame):
         self.tipo = tk.StringVar(value="Balcão")
         tk.Label(entrega, text="Tipo de pedido").pack(side="left")
         tk.OptionMenu(entrega, self.tipo, "Balcão", "Delivery").pack(side="left", padx=(4, 12))
-        tk.Label(entrega, text="Endereço (delivery)").pack(side="left")
-        self.endereco = tk.Entry(entrega, state="disabled")
+        self.campos_entrega = tk.Frame(entrega)
+        tk.Label(self.campos_entrega, text="Endereço").pack(side="left")
+        self.endereco = tk.Entry(self.campos_entrega)
         self.endereco.pack(side="left", fill="x", expand=True, padx=(4, 0))
         self.tipo.trace_add("write", self.atualizar_endereco)
 
@@ -97,8 +98,23 @@ class TelaNovoPedido(tk.Frame):
         for item in app.sistema.cardapio:
             self.cardapio.insert("end", f"{item.nome} - {reais(item.preco_final())}")
 
-        opcoes = tk.Frame(self)
-        opcoes.pack(fill="x")
+        self.combo_ativo = tk.BooleanVar(value=False)
+        tk.Checkbutton(self, text="Montar combo (-10%)", variable=self.combo_ativo,
+                       command=self.atualizar_combo).pack(anchor="w")
+        self.campos_combo = tk.Frame(self)
+        produtos = app.sistema.cardapio
+        self.lanches = {item.nome: item for item in produtos if isinstance(item, Lanche)}
+        self.bebidas = {item.nome: item for item in produtos if isinstance(item, Bebida)}
+        self.lanche_combo = tk.StringVar(value="Escolher lanche")
+        self.bebida_combo = tk.StringVar(value="Escolher bebida")
+        tk.Label(self.campos_combo, text="Lanche").pack(side="left")
+        tk.OptionMenu(self.campos_combo, self.lanche_combo, "Escolher lanche", *self.lanches).pack(side="left")
+        tk.Label(self.campos_combo, text="Bebida").pack(side="left", padx=(8, 0))
+        tk.OptionMenu(self.campos_combo, self.bebida_combo, "Escolher bebida", *self.bebidas).pack(side="left")
+
+        self.opcoes = tk.Frame(self)
+        self.opcoes.pack(fill="x")
+        opcoes = self.opcoes
         self.bacon = tk.BooleanVar(value=False)
         self.ovo = tk.BooleanVar(value=False)
         tk.Checkbutton(opcoes, text="Bacon + R$ 2,50", variable=self.bacon).pack(side="left")
@@ -106,7 +122,8 @@ class TelaNovoPedido(tk.Frame):
         tk.Label(opcoes, text="Tamanho (bebida ou combo)").pack(side="left", padx=(8, 0))
         self.tamanho = tk.StringVar(value="P")
         tk.OptionMenu(opcoes, self.tamanho, "P", "M", "G").pack(side="left")
-        tk.Button(self, text="Adicionar item", command=self.adicionar).pack(anchor="w")
+        self.botao_adicionar = tk.Button(self, text="Adicionar item", command=self.adicionar)
+        self.botao_adicionar.pack(anchor="w")
 
         tk.Label(self, text="Itens do pedido").pack(anchor="w")
         self.lista = tk.Listbox(self, height=5, exportselection=False)
@@ -120,23 +137,40 @@ class TelaNovoPedido(tk.Frame):
         tk.Button(botoes, text="Sair", command=app.sair).pack(side="right")
 
     def atualizar_endereco(self, *_):
-        estado = "normal" if self.tipo.get() == "Delivery" else "disabled"
-        self.endereco.configure(state=estado)
+        if self.tipo.get() == "Delivery":
+            self.campos_entrega.pack(side="left", fill="x", expand=True)
+        else:
+            self.campos_entrega.pack_forget()
+
+    def atualizar_combo(self):
+        if self.combo_ativo.get():
+            self.campos_combo.pack(fill="x", before=self.opcoes)
+            self.cardapio.configure(state="disabled")
+            self.botao_adicionar.configure(text="Adicionar combo")
+        else:
+            self.campos_combo.pack_forget()
+            self.cardapio.configure(state="normal")
+            self.botao_adicionar.configure(text="Adicionar item")
 
     def adicionar(self):
-        selecao = self.cardapio.curselection()
-        if not selecao:
-            messagebox.showerror("Pedido", "Selecione um item do cardápio.", parent=self)
-            return
-
-        base = self.app.sistema.cardapio[selecao[0]]
-        if isinstance(base, Lanche):
-            item = self.montar_lanche(base)
-        elif isinstance(base, Bebida):
-            item = self.montar_bebida(base)
+        if self.combo_ativo.get():
+            lanche = self.lanches.get(self.lanche_combo.get())
+            bebida = self.bebidas.get(self.bebida_combo.get())
+            if lanche is None or bebida is None:
+                messagebox.showerror("Combo", "Escolha um lanche e uma bebida.", parent=self)
+                return
+            item = Combo(6, "Combo", self.montar_lanche(lanche), self.montar_bebida(bebida))
         else:
-            item = Combo(base.codigo, base.nome, self.montar_lanche(base.lanche),
-                         self.montar_bebida(base.bebida))
+            selecao = self.cardapio.curselection()
+            if not selecao:
+                messagebox.showerror("Pedido", "Selecione um item do cardápio.", parent=self)
+                return
+            base = self.app.sistema.cardapio[selecao[0]]
+            if isinstance(base, Lanche):
+                item = self.montar_lanche(base)
+            else:
+                item = self.montar_bebida(base)
+
         self.itens.append(item)
         self.lista.insert("end", descricao(item))
 
@@ -188,6 +222,7 @@ def descricao(item):
     if isinstance(item, Combo):
         lanche = item.lanche
         bebida = item.bebida
+        texto += f" de {lanche.nome} e {bebida.nome}"
     elif isinstance(item, Lanche):
         lanche = item
     else:
@@ -268,7 +303,9 @@ class TelaCozinha(tk.Frame):
         self.lista.delete(0, "end")
         for pedido in self.app.sistema.pedidos:
             taxa = reais(pedido.taxa())
-            self.lista.insert("end", f"Nº {pedido.numero} | {pedido.status} | Taxa {taxa}")
+            atendente = pedido.atendente or "Sem registro"
+            linha = f"Nº {pedido.numero} | {pedido.status} | Taxa {taxa}"
+            self.lista.insert("end", f"{linha} | Atendente: {atendente}")
 
     def mostrar_itens(self, evento=None):
         self.itens.delete(0, "end")
