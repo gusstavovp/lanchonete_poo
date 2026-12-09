@@ -11,5 +11,5 @@ Com Python 3 e Tkinter instalados, execute `python main.py`. Para rodar os teste
 
 - [ZIP de entrega com os quatro arquivos Python](Lanchonete%20POO.zip)
 - [Relatório final revisado em PDF](docs/Lanchonete%20POO%20ABNT.pdf)
-- [Diagrama de classes final em PDF](docs/Diagrama_de_Classes_Lanchonete_Atualizado.pdf)
+- [Diagrama de classes final em PDF](docs/Diagrama%20de%20classes%20lanchonete.pdf)
 - [Telas no Figma](https://www.figma.com/design/JozxTB9azhLRMI0mjTleBJ?node-id=0-1)
