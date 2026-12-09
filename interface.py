@@ -1,22 +1,5 @@
-"""Telas e eventos do Tkinter. As regras de negócio ficam em modelo.py.
+# Telas da lanchonete feitas com Tkinter.
 
-Controles usados: Tk é a janela principal; Frame agrupa controles; Label mostra
-texto; Entry recebe texto; Button executa uma ação; Listbox exibe uma lista;
-Checkbutton representa uma opção marcada; Combobox oferece opções para escolher.
-ttk fornece controles com o tema do sistema, e messagebox abre caixas de mensagem.
-
-pack posiciona um controle no seu recipiente (o primeiro argumento ao criá-lo).
-fill='x' ocupa a largura; fill='both' ocupa ambas as direções; expand=True permite
-usar espaço extra; side='left' coloca à esquerda; anchor='w' alinha à esquerda.
-padx e pady são espaços horizontais e verticais; uma tupla separa os dois lados.
-
-command recebe um método SEM parênteses para executá-lo depois de um clique.
-bind associa um evento a um método e envia informações no parâmetro evento.
-StringVar e BooleanVar ligam valores de texto e de verdadeiro/falso aos controles:
-get() consulta o valor, e set() altera o valor.
-"""
-
-# O apelido tk evita escrever tkinter antes de cada controle.
 import tkinter as tk
 from datetime import date
 from tkinter import font, messagebox, ttk
@@ -24,19 +7,16 @@ from tkinter import font, messagebox, ttk
 from modelo import Adicional, Bebida, Combo, Lanche, PedidoBalcao, PedidoDelivery
 
 
-# Cores em hexadecimal. São constantes compartilhadas pelas telas.
 FUNDO = "#ECE9D8"
 ERRO = "#9D2020"
 
 
 def aplicar_tema(janela):
-    """Configura as cores, a fonte e o estilo padrão dos controles."""
+    # Define as cores, a fonte e o estilo dos controles.
     janela.configure(background=FUNDO)
-    # option_add define padrões para controles criados depois desta configuração.
     janela.option_add("*Font", "TkDefaultFont")
     janela.option_add("*Background", FUNDO)
     janela.option_add("*Listbox.Background", "white")
-    # Mantém o texto legível no hover e ao marcar as opções, sem trocar o fundo.
     janela.option_add("*Checkbutton.foreground", "black")
     janela.option_add("*Checkbutton.activeForeground", "black")
     janela.option_add("*Checkbutton.activeBackground", FUNDO)
@@ -44,7 +24,6 @@ def aplicar_tema(janela):
     janela.option_add("*Checkbutton.disabledForeground", "#666666")
     font.nametofont("TkDefaultFont").configure(family="Tahoma", size=10)
     tema = ttk.Style(janela)
-    # Usa o tema nativo quando disponível; mantém uma alternativa para outros sistemas.
     if "winnative" in tema.theme_names():
         tema.theme_use("winnative")
     else:
@@ -53,24 +32,23 @@ def aplicar_tema(janela):
 
 
 def rotulo(caixa, texto):
-    """Cria e posiciona um texto que identifica um campo da tela."""
+    # Coloca um texto de identificação acima de um campo.
     tk.Label(caixa, text=texto).pack(anchor="w", pady=(0, 4))
 
 
 def seletor(caixa, valor, opcoes):
-    """Cria uma seleção ligada a uma variável; readonly impede digitar outra opção."""
+    # Cria uma caixa para escolher entre as opções disponíveis.
     return ttk.Combobox(caixa, textvariable=valor, values=opcoes, state="readonly")
 
 
 def criar_lista(caixa, altura):
-    """Agrupa uma lista e duas barras para consultar muitas linhas ou textos longos."""
+    # Lista com rolagem para os itens e textos mais longos.
     quadro = tk.Frame(caixa)
     quadro.pack(fill="x", pady=(0, 8))
     lista = tk.Listbox(quadro, height=altura, exportselection=False)
     vertical = ttk.Scrollbar(quadro, orient="vertical", command=lista.yview)
     horizontal = ttk.Scrollbar(quadro, orient="horizontal", command=lista.xview)
     lista.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
-    # grid posiciona os controles por linha e coluna, dentro deste Frame separado.
     lista.grid(row=0, column=0, sticky="nsew")
     vertical.grid(row=0, column=1, sticky="ns")
     horizontal.grid(row=1, column=0, sticky="ew")
@@ -79,24 +57,22 @@ def criar_lista(caixa, altura):
 
 
 def titulo(tela, texto, legenda):
-    """Mostra o título em destaque e uma explicação logo abaixo."""
+    # Mostra o título da tela e uma breve descrição.
     tk.Label(tela, text=texto, font=("Tahoma", 12, "bold")).pack(anchor="w")
     tk.Label(tela, text=legenda, wraplength=420, justify="left").pack(
         anchor="w", pady=(0, 12))
 
 
 def reais(valor):
-    """Converte um número em texto monetário: por exemplo, 12.5 vira R$ 12,50."""
-    # :.2f mostra duas casas decimais; replace troca o ponto pela vírgula.
+    # Formata um valor como moeda em reais.
     return "R$ " + f"{valor:.2f}".replace(".", ",")
 
 
 class App(tk.Tk):
-    """Janela principal: guarda o sistema e controla qual tela está aberta."""
 
+    # Janela principal que controla a troca de telas.
     def __init__(self, sistema):
-        """Inicializa a janela, a área com rolagem e a primeira tela de login."""
-        # App herda de tk.Tk; super inicializa a parte da janela fornecida pelo Tkinter.
+        # Prepara a janela, a rolagem e a tela de login.
         super().__init__()
         self.title("Lanchonete")
         self.geometry("510x330")
@@ -104,29 +80,23 @@ class App(tk.Tk):
         aplicar_tema(self)
         corpo = tk.Frame(self)
         corpo.pack(fill="both", expand=True, padx=2, pady=(0, 2))
-        # O Canvas permite rolar a tela quando ela não cabe na janela.
         self.area = tk.Canvas(corpo, width=506, height=296, background=FUNDO,
                               highlightthickness=0)
         self.area.pack(side="left", fill="both", expand=True)
         self.rolagem = ttk.Scrollbar(corpo, orient="vertical", command=self.area.yview)
-        # A barra move o Canvas; o Canvas informa à barra qual trecho está visível.
         self.area.configure(yscrollcommand=self.rolagem.set)
         self.conteudo = tk.Frame(self.area)
-        # create_window coloca o Frame dentro do Canvas e devolve seu identificador.
         self.pagina = self.area.create_window(0, 0, window=self.conteudo, anchor="nw")
-        # Configure ocorre quando muda o tamanho; MouseWheel é a roda do mouse.
         self.area.bind("<Configure>", self.ajustar_area)
         self.conteudo.bind("<Configure>", self.ajustar_area)
         self.bind("<MouseWheel>", self.rolar_area)
-        # Todas as telas acessam os mesmos dados por app.sistema.
         self.sistema = sistema
         self.tela_atual = None
         self.ajuste_pendente = None
         self.mostrar(TelaLogin)
 
     def mostrar(self, classe_tela=None, pedido=None):
-        """Verifica o perfil, fecha a tela anterior e abre a tela solicitada."""
-        # Recebe a própria classe, como TelaLogin; a instância da tela é criada abaixo.
+        # Abre a tela solicitada, respeitando o perfil conectado.
         funcionario = self.sistema.funcionario_atual
         telas_permitidas = (TelaLogin,)
         if funcionario is not None:
@@ -136,56 +106,48 @@ class App(tk.Tk):
                 telas_permitidas = (TelaCozinha, TelaLogin)
 
         if classe_tela not in telas_permitidas:
-            # Sem uma tela válida, abre a primeira permitida para aquele perfil.
             classe_tela = telas_permitidas[0]
 
         if self.tela_atual is not None:
-            # Destrói só os controles da tela anterior, não o objeto sistema.
             self.tela_atual.destroy()
         if classe_tela == TelaFechamento:
-            # A revisão precisa receber também o objeto Pedido que será confirmado.
             self.tela_atual = TelaFechamento(self, pedido)
         else:
             self.tela_atual = classe_tela(self)
         self.tela_atual.pack(fill="both", expand=True)
         self.area.yview_moveto(0)
-        # after_idle espera o Tkinter terminar as tarefas pendentes antes de ajustar.
         self.agendar_ajuste()
 
     def agendar_ajuste(self):
-        """Agenda um único ajuste, mesmo que vários controles mudem ao mesmo tempo."""
+        # Agenda um ajuste de tamanho sem acumular chamadas.
         if self.ajuste_pendente is None:
             self.ajuste_pendente = self.after_idle(self.ajustar_altura)
 
     def destroy(self):
-        """Cancela o ajuste agendado antes de destruir a janela e seus controles."""
+        # Cancela o ajuste pendente antes de fechar a janela.
         if self.ajuste_pendente is not None:
             self.after_cancel(self.ajuste_pendente)
             self.ajuste_pendente = None
         super().destroy()
 
     def ajustar_altura(self):
-        """Adapta a altura ao conteúdo, respeitando o espaço disponível no monitor."""
+        # Ajusta a altura da janela sem ultrapassar a tela.
         self.ajuste_pendente = None
         if self.state() == "normal":
-            # Atualiza as medidas antes de consultar o tamanho pedido pelos controles.
             self.update_idletasks()
-            # Preserva a largura escolhida pelo usuário e considera o espaço abaixo da janela.
             largura = self.winfo_width()
             altura_disponivel = self.winfo_screenheight() - max(0, self.winfo_y()) - 60
             altura = min(self.tela_atual.winfo_reqheight() + 4,
                          altura_disponivel)
-            # min limita a altura máxima; max garante uma altura mínima.
             altura = max(250, altura)
             self.area.configure(height=altura)
             self.geometry(f"{largura}x{altura}")
 
     def ajustar_area(self, evento=None):
-        """Ajusta a largura do conteúdo e exibe a barra se faltar espaço vertical."""
+        # Ajusta a largura do conteúdo e a barra de rolagem.
         altura = self.conteudo.winfo_reqheight()
         largura = self.area.winfo_width()
         self.area.itemconfigure(self.pagina, width=largura)
-        # scrollregion descreve o retângulo completo por onde a área pode rolar.
         self.area.configure(scrollregion=(0, 0, largura, altura))
         if altura > self.area.winfo_height():
             self.rolagem.pack(side="right", fill="y", before=self.area)
@@ -193,25 +155,22 @@ class App(tk.Tk):
             self.rolagem.pack_forget()
 
     def rolar_area(self, evento):
-        """Rola a página com o mouse sem interferir na rolagem de uma Listbox."""
+        # Rola a tela com o mouse sem interferir nas listas.
         if self.rolagem.winfo_ismapped() and not isinstance(evento.widget, (tk.Listbox, ttk.Combobox)):
-            # No Windows, delta indica direção/intensidade; 120 equivale a um passo.
             self.area.yview_scroll(-int(evento.delta / 120), "units")
 
     def sair(self):
-        """Encerra o acesso do funcionário e volta ao login, mantendo os pedidos."""
+        # Encerra o acesso e volta ao login.
         self.sistema.funcionario_atual = None
         self.mostrar(TelaLogin)
 
 
 class TelaLogin(tk.Frame):
-    """Formulário que coleta as credenciais e mostra o estado da conta."""
 
+    # Tela para entrar com usuário e senha.
     def __init__(self, app):
-        """Cria os campos, o botão de entrada e os eventos de teclado."""
-        # As telas herdam de Frame e ficam dentro da área de conteúdo de App.
+        # Monta os campos de acesso e os eventos de teclado.
         super().__init__(app.conteudo, padx=20, pady=17)
-        # Guarda a janela principal para acessar o sistema e trocar de tela.
         self.app = app
         titulo(self, "Login", "Entre com seu usuário e senha.")
         self.nome_usuario = tk.StringVar()
@@ -219,14 +178,12 @@ class TelaLogin(tk.Frame):
         self.usuario = ttk.Entry(self, textvariable=self.nome_usuario)
         self.usuario.pack(fill="x", pady=(0, 10))
         rotulo(self, "Senha")
-        # show oculta os caracteres na tela; não altera o valor digitado.
         self.senha = ttk.Entry(self, show="*")
         self.senha.pack(fill="x", pady=(0, 10))
         self.botao_entrar = ttk.Button(self, text="Entrar", command=self.entrar)
         self.botao_entrar.pack(anchor="w")
         self.aviso = tk.Label(self, anchor="w", wraplength=420, justify="left")
         self.aviso.pack(fill="x", pady=(9, 0))
-        # trace_add chama atualizar_acesso sempre que o valor da variável muda.
         self.nome_usuario.trace_add("write", self.atualizar_acesso)
         self.senha.bind("<Return>", self.entrar)
         self.usuario.bind("<Return>", self.focar_senha)
@@ -234,13 +191,11 @@ class TelaLogin(tk.Frame):
         self.usuario.focus_set()
 
     def focar_senha(self, evento):
-        """Ao apertar Enter no usuário, coloca o cursor no campo de senha."""
+        # Passa para o campo de senha ao pressionar Enter.
         self.senha.focus_set()
 
-    # trace_add envia estes três argumentos quando o texto do usuário muda.
     def atualizar_acesso(self, nome_variavel=None, indice=None, operacao=None):
-        """Atualiza o aviso e habilita ou desabilita o acesso conforme a conta."""
-        # Os argumentos do trace são recebidos por compatibilidade e não são usados.
+        # Atualiza os campos e o aviso conforme o estado da conta.
         funcionario = self.app.sistema.buscar_funcionario(self.nome_usuario.get())
         estado = "normal"
         cor = "black"
@@ -254,7 +209,6 @@ class TelaLogin(tk.Frame):
             cor = ERRO
             mensagem = f"Tentativas restantes: {restantes}."
         if estado == "disabled":
-            # Habilita temporariamente o campo para conseguir apagar seu conteúdo.
             self.senha.configure(state="normal")
             self.senha.delete(0, "end")
         self.senha.configure(state=estado)
@@ -262,9 +216,8 @@ class TelaLogin(tk.Frame):
         self.aviso.configure(text=mensagem, foreground=cor)
 
     def entrar(self, evento=None):
-        """Tenta o login; exibe erros ou abre a tela inicial do perfil conectado."""
+        # Tenta o login e abre a tela do perfil ou mostra o erro.
         sistema = self.app.sistema
-        # try/except trata o ValueError do modelo e apresenta a mensagem na tela.
         try:
             entrou = sistema.login(self.usuario.get(), self.senha.get())
         except ValueError as erro:
@@ -278,18 +231,16 @@ class TelaLogin(tk.Frame):
             self.senha.focus_set()
             messagebox.showerror("Login", "Usuário ou senha incorretos.", parent=self)
             return
-        # Sem indicar uma classe, mostrar escolhe a primeira tela permitida do perfil.
         self.app.mostrar()
 
 
 class TelaNovoPedido(tk.Frame):
-    """Permite escolher produtos e montar um pedido antes da confirmação."""
 
+    # Tela para escolher produtos e montar o pedido.
     def __init__(self, app):
-        """Guarda o rascunho e monta as seções na ordem em que aparecem."""
+        # Inicia o rascunho e monta os controles do pedido.
         super().__init__(app.conteudo, padx=20, pady=17)
         self.app = app
-        # Esta lista guarda os produtos personalizados do pedido em montagem.
         self.itens = []
         titulo(self, "Novo pedido", "Atendente")
         self.criar_campos_entrega()
@@ -301,12 +252,11 @@ class TelaNovoPedido(tk.Frame):
         self.atualizar_opcoes()
 
     def criar_campos_entrega(self):
-        """Cria o tipo de pedido e o endereço, que só aparece no delivery."""
+        # Cria a escolha entre balcão e delivery e o campo de endereço.
         self.tipo = tk.StringVar(value="Balcão")
         rotulo(self, "Tipo de pedido")
         self.seletor_tipo = seletor(self, self.tipo, ["Balcão", "Delivery"])
         self.seletor_tipo.pack(fill="x", pady=(0, 10))
-        # O Frame é criado agora, mas só será posicionado quando escolher Delivery.
         self.campos_entrega = tk.Frame(self)
         rotulo(self.campos_entrega, "Endereço")
         self.endereco = ttk.Entry(self.campos_entrega)
@@ -315,27 +265,22 @@ class TelaNovoPedido(tk.Frame):
         self.tipo.trace_add("write", self.atualizar_endereco)
 
     def criar_cardapio(self):
-        """Exibe o nome e o preço dos produtos do cardápio disponíveis para seleção."""
+        # Lista os produtos disponíveis e seus preços.
         rotulo(self, "Cardápio")
-        # exportselection=False mantém a seleção ao selecionar outra lista da tela.
         self.cardapio = criar_lista(self, 5)
         self.cardapio.bind("<<ListboxSelect>>", self.atualizar_opcoes)
-        # Também há polimorfismo aqui: cada produto fornece seu próprio preco_final().
-        # A listagem não usa if para decidir qual regra de preço deve executar.
         for item in self.app.sistema.cardapio:
             self.cardapio.insert("end", f"{item.nome} - {reais(item.preco_final())}")
 
     def criar_campos_combo(self):
-        """Prepara a opção de combo e as escolhas separadas de lanche e bebida."""
+        # Cria as escolhas de lanche e bebida para o combo.
         self.combo_ativo = tk.BooleanVar(value=False)
         tk.Checkbutton(self, text="Montar combo (-10%)", variable=self.combo_ativo,
                        command=self.atualizar_combo).pack(anchor="w")
         self.campos_combo = tk.Frame(self)
-        # Cada dicionário associa o nome exibido ao objeto original do cardápio.
         self.lanches = {}
         self.bebidas = {}
         for item in self.app.sistema.cardapio:
-            # isinstance verifica a classe do objeto para separar os tipos de produto.
             if isinstance(item, Lanche):
                 self.lanches[item.nome] = item
             elif isinstance(item, Bebida):
@@ -354,7 +299,7 @@ class TelaNovoPedido(tk.Frame):
         seletor(campo_bebida, self.bebida_combo, list(self.bebidas)).pack(anchor="w")
 
     def criar_opcoes_item(self):
-        """Oferece os adicionais do lanche, o tamanho da bebida e a ação de adicionar."""
+        # Cria as opções de adicionais e tamanho da bebida.
         self.opcoes = tk.Frame(self)
         self.opcoes.pack(fill="x", pady=(6, 9))
         rotulo(self.opcoes, "Adicionais do lanche")
@@ -374,7 +319,7 @@ class TelaNovoPedido(tk.Frame):
         self.botao_adicionar.pack(anchor="w", pady=(0, 10))
 
     def criar_lista_pedido(self):
-        """Mostra os itens já adicionados e o botão para remover o selecionado."""
+        # Cria a lista de itens do pedido e o subtotal.
         rotulo(self, "Itens do pedido")
         self.lista = criar_lista(self, 1)
         ttk.Button(self, text="Remover item", command=self.remover).pack(anchor="w")
@@ -383,7 +328,7 @@ class TelaNovoPedido(tk.Frame):
         self.subtotal.pack(anchor="w", pady=(8, 0))
 
     def criar_botoes(self):
-        """Cria as ações de revisar o pedido, consultar o relatório e sair."""
+        # Cria os botões de revisão, relatório e saída.
         botoes = tk.Frame(self)
         botoes.pack(fill="x", pady=(9, 0))
         ttk.Button(botoes, text="Revisar pedido", command=self.revisar).pack(side="left", padx=(0, 8))
@@ -391,7 +336,7 @@ class TelaNovoPedido(tk.Frame):
         ttk.Button(botoes, text="Sair", command=self.sair).pack(side="left")
 
     def sair(self):
-        """Atende ao botão da tela e pede à janela principal que encerre o acesso."""
+        # Confirma o descarte dos itens antes de sair.
         if self.itens:
             descartar = messagebox.askyesno(
                 "Pedido", "Descartar o pedido em montagem e sair?", parent=self)
@@ -400,16 +345,15 @@ class TelaNovoPedido(tk.Frame):
         self.app.sair()
 
     def atualizar_endereco(self, nome_variavel=None, indice=None, operacao=None):
-        """Mostra ou esconde o endereço quando a variável do tipo de pedido muda."""
+        # Mostra o endereço apenas quando o pedido é delivery.
         if self.tipo.get() == "Delivery":
             self.campos_entrega.pack(fill="x", after=self.seletor_tipo, pady=(0, 10))
         else:
-            # Esconde o Frame sem destruí-lo nem apagar o endereço digitado.
             self.campos_entrega.pack_forget()
         self.app.agendar_ajuste()
 
     def atualizar_combo(self):
-        """Alterna entre selecionar um produto avulso e montar um combo."""
+        # Alterna entre produto avulso e montagem de combo.
         if self.combo_ativo.get():
             self.campos_combo.pack(fill="x", before=self.opcoes)
             self.cardapio.configure(state="disabled")
@@ -422,7 +366,7 @@ class TelaNovoPedido(tk.Frame):
         self.app.agendar_ajuste()
 
     def atualizar_opcoes(self, evento=None):
-        """Habilita só as opções que se aplicam ao produto escolhido."""
+        # Habilita adicionais e tamanho conforme o produto escolhido.
         tem_lanche = False
         tem_bebida = False
         if self.combo_ativo.get():
@@ -439,7 +383,6 @@ class TelaNovoPedido(tk.Frame):
             estado_adicionais = "normal"
         else:
             estado_adicionais = "disabled"
-            # Não reaproveita adicionais de um lanche ao escolher uma bebida.
             self.bacon.set(False)
             self.ovo.set(False)
         self.opcao_bacon.configure(state=estado_adicionais)
@@ -452,7 +395,7 @@ class TelaNovoPedido(tk.Frame):
             self.tamanho.set("P")
 
     def ajustar_lista(self):
-        """Atualiza a altura da lista e o subtotal após adicionar ou remover itens."""
+        # Atualiza a altura da lista e o subtotal dos itens.
         self.lista.configure(height=max(1, min(3, self.lista.size())))
         subtotal = 0.0
         for item in self.itens:
@@ -461,9 +404,8 @@ class TelaNovoPedido(tk.Frame):
         self.app.agendar_ajuste()
 
     def adicionar(self):
-        """Monta o produto escolhido e o inclui no rascunho e na lista visível."""
+        # Monta o produto escolhido e adiciona ao pedido.
         if self.combo_ativo.get():
-            # get busca pelo nome escolhido e devolve None se não houver esse nome.
             lanche = self.lanches.get(self.lanche_combo.get())
             bebida = self.bebidas.get(self.bebida_combo.get())
             if lanche is None or bebida is None:
@@ -473,12 +415,10 @@ class TelaNovoPedido(tk.Frame):
             bebida_personalizada = self.montar_bebida(bebida)
             item = Combo(6, "Combo", lanche_personalizado, bebida_personalizada)
         else:
-            # curselection devolve os índices selecionados; vazio significa sem seleção.
             selecao = self.cardapio.curselection()
             if not selecao:
                 messagebox.showerror("Pedido", "Selecione um item do cardápio.", parent=self)
                 return
-            # selecao[0] é o primeiro índice escolhido; as listas começam na posição 0.
             base = self.app.sistema.cardapio[selecao[0]]
             if isinstance(base, Lanche):
                 item = self.montar_lanche(base)
@@ -489,13 +429,12 @@ class TelaNovoPedido(tk.Frame):
             else:
                 item = self.montar_bebida(base)
 
-        # append guarda o objeto; insert acrescenta sua descrição ao controle visual.
         self.itens.append(item)
         self.lista.insert("end", descricao(item))
         self.ajustar_lista()
 
     def montar_lanche(self, base):
-        """Cria um novo lanche com os extras, preservando o produto do cardápio."""
+        # Cria uma cópia com os adicionais, sem mudar o cardápio.
         lanche = Lanche(base.codigo, base.nome, base.preco_base)
         if self.bacon.get():
             lanche.adicionais.append(Adicional("Bacon", 2.50))
@@ -504,11 +443,11 @@ class TelaNovoPedido(tk.Frame):
         return lanche
 
     def montar_bebida(self, base):
-        """Cria uma nova bebida com o tamanho selecionado, sem alterar o cardápio."""
+        # Cria uma cópia com o tamanho escolhido.
         return Bebida(base.codigo, base.nome, base.preco_base, self.tamanho.get())
 
     def remover(self):
-        """Remove o mesmo índice da lista de objetos e da lista mostrada na tela."""
+        # Retira o item selecionado do pedido e da lista.
         selecao = self.lista.curselection()
         if not selecao:
             messagebox.showerror("Pedido", "Selecione um item do pedido para remover.", parent=self)
@@ -520,11 +459,10 @@ class TelaNovoPedido(tk.Frame):
             self.ajustar_lista()
 
     def revisar(self):
-        """Valida o rascunho, cria o tipo de Pedido e abre a revisão sem fechá-lo."""
+        # Valida o rascunho e abre a revisão do pedido.
         if not self.itens:
             messagebox.showerror("Pedido", "Adicione pelo menos um item.", parent=self)
             return
-        # A numeração usa a quantidade de pedidos registrados nesta execução.
         numero = len(self.app.sistema.pedidos) + 1
         try:
             if self.tipo.get() == "Delivery":
@@ -538,7 +476,7 @@ class TelaNovoPedido(tk.Frame):
         self.app.mostrar(TelaFechamento, pedido)
 
     def abrir_relatorio(self):
-        """Pede confirmação para descartar itens em montagem antes de sair da tela."""
+        # Abre o relatório, confirmando o descarte se houver itens.
         if self.itens:
             descartar = messagebox.askyesno(
                 "Pedido", "Descartar o pedido em montagem?", parent=self)
@@ -548,11 +486,10 @@ class TelaNovoPedido(tk.Frame):
 
 
 def descricao(item):
-    """Monta o texto do produto, incluindo tamanho, extras e preço final."""
+    # Texto do item com tamanho, adicionais e preço.
     texto = item.nome
     lanche = None
     bebida = None
-    # Se for combo, examina seus dois componentes; avulsos têm só um deles.
     if isinstance(item, Combo):
         lanche = item.lanche
         bebida = item.bebida
@@ -570,10 +507,10 @@ def descricao(item):
 
 
 class TelaFechamento(tk.Frame):
-    """Revisão dos itens, endereço, subtotal, taxa e total antes de registrar."""
 
+    # Tela de revisão e confirmação do pedido.
     def __init__(self, app, pedido):
-        """Recebe o pedido em montagem e mostra os valores calculados pelo modelo."""
+        # Mostra os itens, a entrega e os valores para revisão.
         super().__init__(app.conteudo, padx=20, pady=17)
         self.app = app
         self.pedido = pedido
@@ -598,7 +535,7 @@ class TelaFechamento(tk.Frame):
         ttk.Button(botoes, text="Voltar", command=self.voltar).pack(side="left", padx=5)
 
     def confirmar(self):
-        """Registra o pedido no sistema e abre um formulário vazio para o próximo."""
+        # Registra o pedido e libera a tela para o próximo.
         try:
             self.app.sistema.cadastrar_pedido(self.pedido)
         except ValueError as erro:
@@ -608,10 +545,9 @@ class TelaFechamento(tk.Frame):
         self.app.mostrar(TelaNovoPedido)
 
     def voltar(self):
-        """Reabre a montagem e restaura os itens, o tipo e o endereço do pedido."""
+        # Volta à montagem com os itens e a entrega preenchidos.
         self.app.mostrar(TelaNovoPedido)
         nova_tela = self.app.tela_atual
-        # Reaproveita os objetos já personalizados; não recria os produtos.
         nova_tela.itens = self.pedido.itens
         for item in nova_tela.itens:
             nova_tela.lista.insert("end", descricao(item))
@@ -622,18 +558,16 @@ class TelaFechamento(tk.Frame):
 
 
 class TelaCozinha(tk.Frame):
-    """Lista os pedidos registrados e permite avançar suas etapas de produção."""
 
+    # Tela para consultar pedidos e avançar o preparo.
     def __init__(self, app):
-        """Cria a lista de pedidos, os detalhes e o botão de avançar status."""
+        # Monta a lista de pedidos, os detalhes e as ações.
         super().__init__(app.conteudo, padx=20, pady=17)
         self.app = app
         titulo(self, "Painel da cozinha", "Cozinha")
         rotulo(self, "Pedidos")
         self.lista = criar_lista(self, 1)
-        # Este evento ocorre quando a seleção da lista muda.
         self.lista.bind("<<ListboxSelect>>", self.mostrar_itens)
-        # O endereço pode ser longo; wraplength permite quebrar o texto em linhas.
         self.entrega = tk.Label(self, text="", wraplength=420, justify="left")
         self.entrega.pack(anchor="w", pady=(0, 8))
         self.detalhes = tk.Label(self, text="", wraplength=420, justify="left")
@@ -652,15 +586,12 @@ class TelaCozinha(tk.Frame):
         self.mostrar_itens()
 
     def sair(self):
-        """Atende ao botão da cozinha e retorna ao login pela janela principal."""
+        # Volta ao login pela janela principal.
         self.app.sair()
 
     def atualizar(self):
-        """Limpa a lista visível e a preenche novamente com os pedidos do sistema."""
-        # delete(0, 'end') remove todas as linhas apenas do controle visual.
+        # Preenche a lista da cozinha com os pedidos registrados.
         self.lista.delete(0, "end")
-        # Polimorfismo, ponto 2: PedidoBalcao e PedidoDelivery implementam taxa().
-        # O mesmo laço atende aos dois tipos sem verificar a classe do pedido.
         for pedido in self.app.sistema.pedidos:
             taxa = reais(pedido.taxa())
             linha = f"Nº {pedido.numero} | {pedido.status} | Taxa {taxa}"
@@ -668,9 +599,8 @@ class TelaCozinha(tk.Frame):
         self.lista.configure(height=max(1, min(5, self.lista.size())))
 
     def mostrar_itens(self, evento=None):
-        """Mostra o destino, os produtos e a próxima etapa do pedido selecionado."""
+        # Mostra os detalhes e a próxima etapa do pedido selecionado.
         self.itens.delete(0, "end")
-        # Limpa o destino anterior para não mostrar um endereço de outro pedido.
         self.entrega.configure(text="")
         self.detalhes.configure(text="")
         self.botao_avancar.configure(state="disabled")
@@ -679,7 +609,6 @@ class TelaCozinha(tk.Frame):
             self.proximo.configure(text="Nenhum pedido recebido.")
         selecao = self.lista.curselection()
         if selecao:
-            # A ordem da lista visual é a mesma da lista de objetos do sistema.
             pedido = self.app.sistema.pedidos[selecao[0]]
             if isinstance(pedido, PedidoDelivery):
                 self.entrega.configure(text="Delivery - Endereço: " + pedido.endereco)
@@ -703,7 +632,7 @@ class TelaCozinha(tk.Frame):
         self.app.agendar_ajuste()
 
     def avancar(self):
-        """Solicita ao modelo o avanço de status e atualiza os detalhes na tela."""
+        # Avança o status do pedido e atualiza a tela.
         selecao = self.lista.curselection()
         if not selecao:
             messagebox.showerror("Cozinha", "Selecione um pedido.", parent=self)
@@ -716,20 +645,19 @@ class TelaCozinha(tk.Frame):
             messagebox.showerror("Cozinha", str(erro), parent=self)
             return
         self.atualizar()
-        # Restaura a seleção porque atualizar() apagou e recriou as linhas.
+        # Mantém o pedido selecionado depois de atualizar a lista.
         self.lista.selection_set(indice)
         self.mostrar_itens()
 
 
 class TelaRelatorio(tk.Frame):
-    """Apresenta o resumo das vendas do dia calculado pelo objeto Lanchonete."""
 
+    # Tela com o resumo das vendas do dia.
     def __init__(self, app):
-        """Consulta o relatório e exibe os valores recebidos no dicionário."""
+        # Consulta o relatório e mostra os resultados do dia.
         super().__init__(app.conteudo, padx=20, pady=17)
         self.app = app
         relatorio = app.sistema.relatorio_dia()
-        # strftime formata a data como dia/mês/ano.
         titulo(self, "Relatório do dia", "Atendente · " + date.today().strftime("%d/%m/%Y"))
         tk.Label(self, text=f"Pedidos fechados: {relatorio['pedidos_fechados']}").pack(anchor="w", pady=(0, 7))
         tk.Label(self, text="Total vendido: " + reais(relatorio["total_vendido"])).pack(anchor="w", pady=(0, 7))
@@ -743,5 +671,5 @@ class TelaRelatorio(tk.Frame):
         ttk.Button(self, text="Voltar", command=self.voltar).pack(anchor="w", pady=8)
 
     def voltar(self):
-        """Sai do relatório e abre uma nova tela de montagem de pedido."""
+        # Volta para uma nova montagem de pedido.
         self.app.mostrar(TelaNovoPedido)
